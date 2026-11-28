@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>No Critics - local integration fixture</title>
+  <style>
+    body { background: #141720; color: #eee; font: 14px/1.6 system-ui; margin: 20px; }
+    #chat { max-width: 480px; border: 1px solid #454b58; background: #1a1e27; }
+    .msg-chat { padding: 8px; border-bottom: 1px solid #323844; }
+    .user { color: #a9c7f1; cursor: pointer; }
+    #chat-tools-wrap { padding: 6px; text-align: right; }
+    .chat-tool-btn { color: #ddd; background: transparent; border: 0; padding: 6px; cursor: pointer; }
+    #chat-user-info { padding: 12px; border-top: 1px solid #454b58; }
+  </style>
+</head>
+<body>
+  <h1>Local chat fixture</h1>
+  <p>Development only: fake live-state socket and storage. This page never connects to DGG.</p>
+  <div id="chat">
+    <div id="chat-output-frame">
+      <div class="msg-chat msg-user" data-username="Critic"><a class="user">Critic</a>: A movie opinion.</div>
+      <div class="msg-chat msg-user" data-username="Viewer"><a class="user">Viewer</a>: Enjoy the movie!</div>
+      <div class="msg-chat msg-user" data-username="Permanent" style="display: none"><a class="user">Permanent</a>: Already hidden by DGG.</div>
+    </div>
+    <div id="chat-tools-wrap"><div class="chat-tools-group"><button id="chat-settings-btn" class="chat-tool-btn" type="button">Chat settings</button></div></div>
+    <div id="chat-user-info" hidden>
+      <div class="user-identity"><span class="username">Critic</span></div>
+      <div class="action-buttons"><button id="ignore-user-btn" type="button">Native ignore</button></div>
+    </div>
+  </div>
+  <script id="fixture-bootstrap">
+    window.fixture = { errors: [], sockets: [], nativeIgnoreClicks: 0, sent: [] };
+    window.addEventListener('error', (event) => window.fixture.errors.push(event.message));
+    window.addEventListener('unhandledrejection', (event) => window.fixture.errors.push(String(event.reason)));
+    const listeners = [];
+    let clock = Date.now();
+    Date.now = () => clock;
+    window.GM_getValue = (key, fallback) => JSON.parse(localStorage.getItem(key) || 'null') ?? fallback;
+    window.GM_setValue = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+    window.GM_addValueChangeListener = (key, listener) => listeners.push({ key, listener });
+    window.GM_registerMenuCommand = (_title, callback) => { window.fixture.openSettings = callback; };
+    window.fixture.remoteSettings = (value) => {
+      for (const entry of listeners) {
+        const old = window.GM_getValue(entry.key);
+        window.GM_setValue(entry.key, value);
+        entry.listener(entry.key, old, value, true);
+      }
+    };
+    window.fixture.single = [{ platform: 'angelthump', id: 'ozma_chan' }];
+    window.fixture.multiple = [...window.fixture.single, { platform: 'youtube', id: 'OtherStream' }];
+    window.fixture.offline = { streams: { youtube: { live: false }, kick: null } };
+    window.fixture.live = { streams: { youtube: { live: true }, kick: null } };
+    class FixtureSocket extends EventTarget {
+      constructor(url) {
+        super();
+        this.url = url;
+        this.closed = false;
+        window.fixture.sockets.push(this);
+        queueMicrotask(() => {
+          if (this.closed) return;
+          this.dispatchEvent(new Event('open'));
+          this.message('streamInfo', window.fixture.offline);
+          this.message('embeds', window.fixture.initialEmbeds ?? window.fixture.multiple);
+        });
+      }
+      message(type, data) {
+        if (!this.closed) this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: `dggApi:${type}`, data }) }));
+      }
+      send(data) { window.fixture.sent.push(data); }
+      close() {
+        if (this.closed) return;
+        this.closed = true;
+        this.dispatchEvent(new Event('close'));
+      }
+    }
+    window.WebSocket = FixtureSocket;
+    window.fixture.emit = (type, data) => window.fixture.sockets.at(-1)?.message(type, data);
+    window.fixture.advance = (milliseconds) => {
+      clock += milliseconds;
+      window.dispatchEvent(new Event('focus'));
+    };
+    document.querySelectorAll('.msg-chat .user').forEach((anchor) => anchor.addEventListener('click', () => {
+      const card = document.querySelector('#chat-user-info');
+      card.querySelector('.username').textContent = anchor.closest('[data-username]').dataset.username;
+      card.hidden = false;
+    }));
+    document.querySelector('#ignore-user-btn').addEventListener('click', () => {
+      window.fixture.nativeIgnoreClicks += 1;
+      const name = document.querySelector('#chat-user-info .username').textContent;
+      document.querySelectorAll('.msg-chat[data-username]').forEach((message) => {
+        if (message.dataset.username === name) message.style.display = 'none';
+      });
+    });
+  </script>
+  <script src="../no-critics.user.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "no-movie-critics",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "check": "node --check no-critics.user.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

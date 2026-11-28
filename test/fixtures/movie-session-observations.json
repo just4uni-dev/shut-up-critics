@@ -1,0 +1,25 @@
+{
+  "note": "Sanitized public feed observations during user-reported movie playback. No explicit admin-enforcement flag was observed. These are not proof of an admin-only contract.",
+  "beforeCollapse": {
+    "at": "2026-11-28T03:14:46.236Z",
+    "events": [
+      { "type": "dggApi:streamInfo", "data": { "streams": { "facebook": null, "kick": null, "rumble": null, "twitch": null, "youtube": { "live": false } } } },
+      { "type": "dggApi:embeds", "data": [
+        { "platform": "angelthump", "id": "ozma_chan", "count": 338 },
+        { "platform": "kick", "id": "gemzar", "count": 34 },
+        { "platform": "twitch", "id": "erisann", "count": 16 },
+        { "platform": "kick", "id": "thedggreport", "count": 13 },
+        { "platform": "twitch", "id": "erobb221", "count": 5 },
+        { "platform": "kick", "id": "dggjams", "count": 5 },
+        { "platform": "twitch", "id": "moonmoon", "count": 2 }
+      ] }
+    ]
+  },
+  "afterCollapse": {
+    "at": "2026-11-28T03:28:49.265Z",
+    "events": [
+      { "type": "dggApi:streamInfo", "data": { "streams": { "facebook": null, "kick": null, "rumble": null, "twitch": null, "youtube": { "live": false } } } },
+      { "type": "dggApi:embeds", "data": [{ "platform": "angelthump", "id": "ozma_chan", "count": 380 }] }
+    ]
+  }
+}
