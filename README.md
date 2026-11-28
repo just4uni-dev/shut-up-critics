@@ -29,22 +29,12 @@ Once installed via the link above, Tampermonkey automatically checks for updates
 
 ## How Detection Works
 
-During the observed movie session, DGG's server list collapsed to one embed while Destiny was offline. No Critics uses that pattern directly:
-
-- Reads `dggApi:embeds` and `dggApi:streamInfo` from the public live-state feed.
-- Filters immediately when a valid offline multi-embed list collapses to one surviving embed. This path runs on the server event, without waiting for a timer tick.
-- On initial load, reconnect, or replacement with a different singleton, confirms the single-embed state for two seconds (normally 2-3 seconds including the periodic check). Connection and server-delivery time are additional.
-- Restores messages when other embeds return, the list empties, or Destiny goes live.
-- Works when chat is opened partway through a movie. No channel name is hardcoded into detection.
-
-**This is inference, not an official admin flag.** Ordinary single-embed viewing can qualify; immediate handling can also react to brief organic collapses. A movie with several embeds can be missed. Movie titles, pins, player selection, watcher counts, Cinema Mode, and speculative override messages are not triggers.
+No Critics watches DGG's public embed state and turns filtering on automatically when Destiny is offline and chat narrows to a single embed—activating immediately on a collapse (or after ~2 seconds on a fresh load) and restoring messages as soon as other embeds return or the stream goes live. Because this is inferred from embed activity rather than an official movie flag, occasional false positives during single-embed viewing are possible.
 
 ## Reliability & Privacy
 
-- A healthy, quiet connection stays filtered. Silence is not treated as a movie ending.
-- Disconnects or an offline browser restore visibility immediately. Reconnection requires fresh stream and embed snapshots.
-- A scheduler gap over 45 seconds or a backward clock change discards old session state. Initial connection/snapshot attempts time out after 15 seconds and retry with backoff, capped at 30 seconds.
-- Runs only on DGG's `/embed/chat` frames and popouts, not across the rest of the website. It opens one read-only live-state connection per chat view, sends no application messages, never patches the site's WebSocket, and never writes to chat.
+- Runs only on DGG chat frames/popouts with a read-only live-state connection—never sends chat messages or modifies site scripts.
+- If you disconnect or go offline, hidden messages are restored right away until the connection recovers.
 
 ## Your List & Limitations
 
