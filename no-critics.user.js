@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         No Critics
 // @namespace    no-movie-critics
-// @version      1.0.0
+// @version      1.1.0
 // @description  Ignore your least favorite chatters during dedicated movie time.
 // @author       just4uni-dev
 // @license      MIT
@@ -306,13 +306,18 @@
     let draftTimer;
     let noticeTimer;
 
+    const ICON_SVG = '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8.5 4.5l-2 5M13.5 4.5l-2 5M18 4.5l-2 5"/></svg>';
     const style = document.createElement('style');
     style.textContent = `
       html[data-nmc-active] .msg-chat[data-nmc-ignore] { display: none !important; }
-      #nmc-toolbar-btn, #nmc-user-action { background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; font-size: 16px; padding: 5px 7px; text-decoration: none; }
-      #nmc-toolbar-btn[data-active="true"], #nmc-user-action[aria-pressed="true"] { color: #a0e8aa; background: #284b3344; border-radius: 4px; }
-      #nmc-toolbar-btn[data-floating="true"] { position: fixed; right: 10px; bottom: 54px; z-index: 2147483645; background: #242831; border-radius: 5px; }
-      #nmc-toolbar-btn:focus-visible, #nmc-user-action:focus-visible { outline: 2px solid #9ac6ff; }
+      #nmc-toolbar-btn, #nmc-user-action { background: transparent; border: .35em solid transparent; padding: 0; color: #dedede; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+      #nmc-toolbar-btn .btn-icon, #nmc-user-action .btn-icon { width: 100%; height: 100%; opacity: .3; transition: opacity 150ms, color 150ms; }
+      #nmc-toolbar-btn:hover .btn-icon, #nmc-toolbar-btn[aria-expanded="true"] .btn-icon, #nmc-user-action:hover .btn-icon { opacity: 1; }
+      #nmc-user-action[aria-pressed="true"] { color: #59aeea; }
+      #nmc-toolbar-btn[data-active="true"] { color: #6bc261; }
+      #nmc-toolbar-btn[data-active="true"] .btn-icon, #nmc-user-action[aria-pressed="true"] .btn-icon { opacity: 1; }
+      #nmc-toolbar-btn[data-floating="true"] { position: fixed; right: 10px; bottom: 54px; z-index: 2147483645; width: 32px; height: 32px; padding: 5px; border: 1px solid #333; background: #222; border-radius: 6px; box-shadow: 0 0 6px #000; }
+      #nmc-toolbar-btn:focus-visible, #nmc-user-action:focus-visible { outline: 1px solid #59aeea; outline-offset: 1px; }
     `;
     document.documentElement.append(style);
 
@@ -397,37 +402,41 @@
       const shadow = host.attachShadow({ mode: 'open' });
       shadow.innerHTML = `
         <style>
-          :host { all: initial; position: fixed; right: 10px; bottom: 54px; z-index: 2147483646; color-scheme: dark; color: #d7dde5; font: 13px/1.5 system-ui, sans-serif; }
+          :host { all: initial; position: fixed; right: 8px; bottom: 52px; z-index: 220; color-scheme: dark; color: #999; font: 13px/1.42857143 "Roboto", Helvetica, "Trebuchet MS", Verdana, sans-serif; }
           * { box-sizing: border-box; }
           [hidden] { display: none !important; }
-          section { width: 300px; max-width: calc(100vw - 20px); max-height: calc(100vh - 80px); overflow: auto; padding: 14px; border: 1px solid #343b46; border-radius: 7px; background: #14181f; box-shadow: 0 6px 25px #0008; }
+          section { width: 300px; max-width: calc(100vw - 20px); max-height: calc(100vh - 80px); overflow: auto; border: 1px solid #333; border-radius: 6px; background: #222; box-shadow: 0 0 6px #000; }
           header, .state-row, footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-          header { margin-bottom: 9px; }
-          h2 { margin: 0; font-size: 14px; font-weight: 600; }
-          button, textarea { font: inherit; color: inherit; border: 1px solid #343b46; border-radius: 4px; background: #10141a; }
-          button { cursor: pointer; width: 24px; height: 24px; padding: 0; background: transparent; color: #9ba7b6; }
-          button:hover { color: #fff; background: #252d38; }
-          textarea { display: block; width: 100%; min-height: 88px; max-height: 260px; resize: vertical; padding: 8px; margin: 10px 0; line-height: 1.5; }
-          textarea::placeholder { color: #8290a2; }
-          :focus-visible { outline: 2px solid #9ac6ff; outline-offset: 2px; }
-          .state-row, footer { font-size: 11px; color: #a0adbd; }
-          .auto { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-          .auto input { margin: 0; accent-color: #8eb6dd; }
-          #status { display: inline-flex; align-items: center; gap: 5px; }
-          #status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #667384; }
-          #status[data-active="true"] { color: #a0e8aa; }
+          header { padding: .6em .85em; border-bottom: 1px solid #333; }
+          h2 { margin: 0; font-size: 1.05em; font-weight: 500; color: #dedede; line-height: 1.25em; }
+          .body { padding: .75em .85em; }
+          button, textarea { font: inherit; color: #dedede; border: 1px solid #222; border-radius: .25em; background: #111; }
+          button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; color: #dedede; opacity: .5; transition: opacity 150ms; }
+          button:hover { opacity: 1; }
+          textarea { display: block; width: 100%; min-height: 92px; max-height: 260px; resize: vertical; padding: .6em; margin-top: .6em; color: #b9b9b9; border: 1px solid #333; line-height: 1.45; }
+          textarea::placeholder { color: #555; }
+          textarea:focus { outline: none; border-color: #59aeea; }
+          :focus-visible { outline: 1px solid #59aeea; outline-offset: 1px; }
+          .state-row { font-size: 12px; color: #999; }
+          .auto { display: inline-flex; align-items: center; gap: .35em; color: #dedede; cursor: pointer; user-select: none; }
+          .auto input { margin: 0; accent-color: #59aeea; }
+          #status { display: inline-flex; align-items: center; gap: 6px; }
+          #status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #555; }
+          #status[data-active="true"] { color: #6bc261; }
           #status[data-active="true"]::before { background: currentColor; }
-          footer { flex-wrap: wrap; }
-          #notice { color: #a0e8aa; overflow-wrap: anywhere; }
-          #notice[data-error="true"] { color: #ffb6b6; flex-basis: 100%; }
+          footer { flex-wrap: wrap; padding: .55em .85em; border-top: 1px solid #333; background: #1a1a1a; font-size: 11px; color: #777; }
+          #notice { color: #59aeea; overflow-wrap: anywhere; }
+          #notice[data-error="true"] { color: #ff8b8b; flex-basis: 100%; }
         </style>
         <section id="panel" aria-label="No Critics" hidden>
-          <header><h2>No Critics</h2><button id="close" type="button" aria-label="Close movie list">×</button></header>
-          <div class="state-row">
-            <span id="status" role="status"></span>
-            <label class="auto" title="Automatic filtering"><input id="enabled" type="checkbox" aria-label="Automatic movie ignores">Auto</label>
+          <header><h2>No Critics</h2><button id="close" type="button" aria-label="Close movie list"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></header>
+          <div class="body">
+            <div class="state-row">
+              <span id="status" role="status"></span>
+              <label class="auto" title="Automatic filtering"><input id="enabled" type="checkbox" aria-label="Automatic movie ignores">Auto</label>
+            </div>
+            <textarea id="users" rows="4" aria-label="Movie-only ignore list" placeholder="Usernames, one per line" spellcheck="false" autocomplete="off"></textarea>
           </div>
-          <textarea id="users" rows="4" aria-label="Movie-only ignore list" placeholder="Usernames, one per line" spellcheck="false" autocomplete="off"></textarea>
           <footer><span>Native ignores stay untouched.</span><span id="notice" role="status" hidden></span></footer>
         </section>`;
       const find = (id) => shadow.getElementById(id);
@@ -470,7 +479,7 @@
         button.id = 'nmc-user-action';
         button.className = 'chat-tool-btn';
         button.type = 'button';
-        button.textContent = '🎬';
+        button.innerHTML = ICON_SVG;
         button.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -516,7 +525,7 @@
         toolbarButton.id = 'nmc-toolbar-btn';
         toolbarButton.type = 'button';
         toolbarButton.className = 'chat-tool-btn';
-        toolbarButton.textContent = '🎬';
+        toolbarButton.innerHTML = ICON_SVG;
         toolbarButton.setAttribute('aria-expanded', String(!ui.panel.hidden));
         toolbarButton.addEventListener('click', () => openPanel(ui.panel.hidden));
         if (settingsButton) settingsButton.before(toolbarButton);

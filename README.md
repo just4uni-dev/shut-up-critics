@@ -22,8 +22,8 @@ Once installed via the link above, Tampermonkey automatically checks for updates
 
 ## Features & Usage
 
-- **Quick toggle on user cards:** Click a chatter's username in chat, then click **🎬** in their user card to add or remove them from your movie-only list.
-- **Toolbar panel:** Click **🎬** next to the chat settings button (or use Tampermonkey's `No Critics · Edit movie list` menu command) to view or edit your list. Edits autosave and clicking outside closes the panel.
+- **Quick toggle on user cards:** Click a chatter's username in chat, then click the clapperboard icon in their user card to add or remove them from your movie-only list.
+- **Toolbar panel:** Click the clapperboard icon next to the chat settings button (or use Tampermonkey's `No Critics · Edit movie list` menu command) to view or edit your list. Edits autosave and clicking outside closes the panel.
 - **Auto toggle:** Uncheck **Auto** inside the panel to pause movie filtering at any time. There are no manual start/stop buttons or timers.
 - **Native ignores stay untouched:** Filtering is local CSS (`display: none`) rather than `/ignore`, so your permanent DGG ignore list is never modified.
 
@@ -60,7 +60,7 @@ Tests replay the sanitized [live observations](test/fixtures/movie-session-obser
 
 [`test/fixture.html`](test/fixture.html) provides fake chat/storage/socket state for local development without connecting to DGG. [`research/movie-enforcement.md`](research/movie-enforcement.md) preserves the source investigation, live browser check, and remaining uncertainty.
 
-The [earlier live browser test](research/live-script-test-2026-11-28.md) exercised a pre-rename build (then labeled 3.0.0) on real DGG chat: user-card actions, existing and incoming messages, autosaving, controlled restoration, and real socket reconnection. It used temporary GM storage rather than an installed Tampermonkey extension; the report separates observed results from remaining gaps. No Critics 1.0.0's faster paths are covered by deterministic unit and DOM tests; the historical live timings describe that earlier build.
+The [earlier live browser test](research/live-script-test-2026-11-28.md) exercised a pre-rename build (then labeled 3.0.0) on real DGG chat: user-card actions, existing and incoming messages, autosaving, controlled restoration, and real socket reconnection. It used temporary GM storage rather than an installed Tampermonkey extension; the report separates observed results from remaining gaps. No Critics 1.1.0's faster paths are covered by deterministic unit and DOM tests; the historical live timings describe that earlier build.
 
 ## License
 

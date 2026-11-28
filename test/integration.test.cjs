@@ -65,6 +65,7 @@ test('No Critics branding preserves the existing userscript storage namespace', 
   assert.equal(value.input().value, 'critic');
   assert.equal(value.shadow().getElementById('panel').getAttribute('aria-label'), 'No Critics');
   assert.match(value.document.querySelector('#nmc-toolbar-btn').title, /^No Critics ·/);
+  assert.ok(value.document.querySelector('#nmc-toolbar-btn svg.btn-icon'));
 });
 
 function inferMoviePeriod(value) {
