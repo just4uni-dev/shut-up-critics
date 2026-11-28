@@ -3,12 +3,12 @@
 // @namespace    no-movie-critics
 // @version      1.0.0
 // @description  Ignore your least favorite chatters during dedicated movie time.
-// @author       AuspiciousAspirant
+// @author       just4uni-dev
 // @license      MIT
-// @homepageURL  https://github.com/AuspiciousAspirant/no_movie_critics
-// @supportURL   https://github.com/AuspiciousAspirant/no_movie_critics/issues
-// @downloadURL  https://raw.githubusercontent.com/AuspiciousAspirant/no_movie_critics/main/no-critics.user.js
-// @updateURL    https://raw.githubusercontent.com/AuspiciousAspirant/no_movie_critics/main/no-critics.user.js
+// @homepageURL  https://github.com/just4uni-dev/shut-up-critics
+// @supportURL   https://github.com/just4uni-dev/shut-up-critics/issues
+// @downloadURL  https://raw.githubusercontent.com/just4uni-dev/shut-up-critics/main/no-critics.user.js
+// @updateURL    https://raw.githubusercontent.com/just4uni-dev/shut-up-critics/main/no-critics.user.js
 // @match        https://destiny.gg/embed/chat*
 // @match        https://*.destiny.gg/embed/chat*
 // @run-at       document-end

@@ -7,7 +7,7 @@ Ignore your least favorite chatters during dedicated movie time. Add people to y
 1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) (or [Violentmonkey](https://violentmonkey.github.io/)).
    - *Chrome / Edge / Brave:* make sure **Allow User Scripts** (or Developer Mode, depending on browser version) is enabled in your extension settings for Tampermonkey.
 2. Click the direct install link:
-   **[Install No Critics (`no-critics.user.js`)](https://raw.githubusercontent.com/AuspiciousAspirant/no_movie_critics/main/no-critics.user.js)**
+   **[Install No Critics (`no-critics.user.js`)](https://raw.githubusercontent.com/just4uni-dev/shut-up-critics/main/no-critics.user.js)**
 3. Click **Install** when Tampermonkey prompts you, then reload DGG chat.
 
 Once installed via the link above, Tampermonkey automatically checks for updates from GitHub whenever `@version` changes.
@@ -54,7 +54,7 @@ Because filtering is local CSS, it covers new messages and matching messages cur
 
 ## Issues & Feedback
 
-Found a bug or edge case? Open an issue on [GitHub Issues](https://github.com/AuspiciousAspirant/no_movie_critics/issues).
+Found a bug or edge case? Open an issue on [GitHub Issues](https://github.com/just4uni-dev/shut-up-critics/issues).
 
 ## Development
 

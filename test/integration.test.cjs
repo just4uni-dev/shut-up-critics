@@ -59,8 +59,8 @@ test('No Critics branding preserves the existing userscript storage namespace', 
   assert.match(source, /^\/\/ @name\s+No Critics$/m);
   assert.match(source, /^\/\/ @description\s+Ignore your least favorite chatters during dedicated movie time\.$/m);
   assert.match(source, /^\/\/ @namespace\s+no-movie-critics$/m);
-  assert.match(source, /^\/\/ @downloadURL\s+https:\/\/raw\.githubusercontent\.com\/AuspiciousAspirant\/no_movie_critics\/main\/no-critics\.user\.js$/m);
-  assert.match(source, /^\/\/ @updateURL\s+https:\/\/raw\.githubusercontent\.com\/AuspiciousAspirant\/no_movie_critics\/main\/no-critics\.user\.js$/m);
+  assert.match(source, /^\/\/ @downloadURL\s+https:\/\/raw\.githubusercontent\.com\/just4uni-dev\/shut-up-critics\/main\/no-critics\.user\.js$/m);
+  assert.match(source, /^\/\/ @updateURL\s+https:\/\/raw\.githubusercontent\.com\/just4uni-dev\/shut-up-critics\/main\/no-critics\.user\.js$/m);
   const value = await setup(context, { settings: withCritic });
   assert.equal(value.input().value, 'critic');
   assert.equal(value.shadow().getElementById('panel').getAttribute('aria-label'), 'No Critics');
