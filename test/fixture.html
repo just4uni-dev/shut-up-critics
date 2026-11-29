@@ -47,8 +47,8 @@
         entry.listener(entry.key, old, value, true);
       }
     };
-    window.fixture.single = [{ platform: 'angelthump', id: 'ozma_chan' }];
-    window.fixture.multiple = [...window.fixture.single, { platform: 'youtube', id: 'OtherStream' }];
+    window.fixture.single = [{ platform: 'kick', name: 'gemzar', reason: 'primetime' }];
+    window.fixture.multiple = [];
     window.fixture.offline = { streams: { youtube: { live: false }, kick: null } };
     window.fixture.live = { streams: { youtube: { live: true }, kick: null } };
     class FixtureSocket extends EventTarget {
@@ -61,7 +61,7 @@
           if (this.closed) return;
           this.dispatchEvent(new Event('open'));
           this.message('streamInfo', window.fixture.offline);
-          this.message('embeds', window.fixture.initialEmbeds ?? window.fixture.multiple);
+          this.message('bannedEmbeds', window.fixture.initialEmbeds ?? window.fixture.multiple);
         });
       }
       message(type, data) {

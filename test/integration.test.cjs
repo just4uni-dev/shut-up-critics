@@ -69,7 +69,7 @@ test('No Critics branding preserves the existing userscript storage namespace', 
 });
 
 function inferMoviePeriod(value) {
-  value.fixture.emit('embeds', value.fixture.single);
+  value.fixture.emit('bannedEmbeds', value.fixture.single);
 }
 
 test('uses the native toolbar, starts collapsed, and exposes no scheduling or manual activation controls', async (context) => {
@@ -118,19 +118,19 @@ test('outside clicks dismiss and save without stealing focus; inside clicks keep
   assert.equal(value.document.querySelector('#nmc-toolbar-btn').getAttribute('aria-expanded'), 'false');
 });
 
-test('compact status distinguishes inferred filtering from ordinary chat and lost connections', async (context) => {
+test('compact status distinguishes prime-time filtering from ordinary chat and lost connections', async (context) => {
   const value = await setup(context, { settings: withCritic });
   const status = value.shadow().getElementById('status');
   assert.equal(status.textContent, 'Standby');
-  value.fixture.emit('embeds', value.fixture.single);
-  assert.equal(status.textContent, 'Filtering · inferred');
-  assert.match(status.title, /estimated/);
-  value.fixture.emit('embeds', value.fixture.multiple);
+  value.fixture.emit('bannedEmbeds', value.fixture.single);
+  assert.equal(status.textContent, 'Filtering · primetime');
+  assert.match(status.title, /primetime/);
+  value.fixture.emit('bannedEmbeds', value.fixture.multiple);
   assert.equal(status.textContent, 'Standby');
   value.fixture.emit('overrideEmbeds', value.fixture.single);
   assert.equal(status.textContent, 'Standby');
   inferMoviePeriod(value);
-  assert.equal(status.textContent, 'Filtering · inferred');
+  assert.equal(status.textContent, 'Filtering · primetime');
   value.fixture.sockets[0].close();
   assert.equal(status.textContent, 'Reconnecting');
 });
@@ -169,37 +169,33 @@ test('user-card movie action adds and removes a chatter without touching native 
   assert.equal(action.getAttribute('aria-pressed'), 'false');
 });
 
-test('opening chat mid-movie takes two seconds and restores only script-hidden messages', async (context) => {
+test('opening chat mid-primetime filters immediately and restores only script-hidden messages', async (context) => {
   const value = await setup(context, { settings: withCritic, initialSingle: true });
-  assert.equal(value.shadow().getElementById('status').textContent, 'Checking');
-  value.fixture.advance(1999);
-  assert.equal(value.hidden('Critic'), false);
-  value.fixture.advance(1);
   assert.equal(value.hidden('Critic'), true);
   assert.equal(value.hidden('Viewer'), false);
   assert.equal(value.hidden('Permanent'), true);
-  assert.match(value.shadow().getElementById('status').textContent, /inferred/);
-  value.fixture.emit('embeds', value.fixture.multiple);
+  assert.match(value.shadow().getElementById('status').textContent, /primetime/);
+  value.fixture.emit('bannedEmbeds', value.fixture.multiple);
   assert.equal(value.hidden('Critic'), false);
   assert.equal(value.hidden('Permanent'), true);
   assert.equal(value.fixture.nativeIgnoreClicks, 0);
 });
 
-test('the observed collapse hides existing messages immediately, without advancing time', async (context) => {
+test('the prime-time ban update hides existing messages immediately, without advancing time', async (context) => {
   const value = await setup(context, { settings: withCritic });
   assert.equal(value.hidden('Critic'), false);
-  value.fixture.emit('embeds', value.fixture.single);
+  value.fixture.emit('bannedEmbeds', value.fixture.single);
   assert.equal(value.hidden('Critic'), true);
   assert.equal(value.hidden('Viewer'), false);
   assert.equal(value.hidden('Permanent'), true);
-  value.fixture.emit('embeds', value.fixture.multiple);
+  value.fixture.emit('bannedEmbeds', value.fixture.multiple);
   assert.equal(value.hidden('Critic'), false);
   assert.equal(value.hidden('Permanent'), true);
 });
 
-test('new messages and reused message elements are retagged while inferred mode is active', async (context) => {
+test('new messages and reused message elements are retagged while prime-time mode is active', async (context) => {
   const value = await setup(context, { settings: withCritic });
-  value.fixture.emit('embeds', value.fixture.single);
+  value.fixture.emit('bannedEmbeds', value.fixture.single);
   const message = value.document.createElement('div');
   message.className = 'msg-chat msg-user';
   message.dataset.username = 'CRITIC';
@@ -339,7 +335,7 @@ test('native ignore still works independently and is never reversed by movie-mod
   value.document.querySelector('#ignore-user-btn').click();
   assert.equal(value.fixture.nativeIgnoreClicks, 1);
   inferMoviePeriod(value);
-  value.fixture.emit('embeds', value.fixture.multiple);
+  value.fixture.emit('bannedEmbeds', value.fixture.multiple);
   assert.equal(value.hidden('Critic'), false);
   assert.equal(value.hidden('Viewer'), true);
   assert.equal(value.hidden('Permanent'), true);
@@ -354,7 +350,7 @@ test('quiet movie viewing keeps messages hidden without forced reconnects', asyn
   assert.equal(value.hidden('Critic'), true);
   assert.equal(value.fixture.sockets.length, 1);
   assert.equal(value.fixture.sockets[0].closed, false);
-  value.fixture.emit('embeds', value.fixture.multiple);
+  value.fixture.emit('bannedEmbeds', value.fixture.multiple);
   assert.equal(value.hidden('Critic'), false);
   assert.equal(value.hidden('Permanent'), true);
 });
@@ -378,7 +374,7 @@ test('network events unfilter immediately and recover without user interaction',
   assert.equal(value.hidden('Permanent'), true);
 });
 
-test('returning after a suspended page cannot retain an old inferred session', async (context) => {
+test('returning after a suspended page cannot retain an old primetime session', async (context) => {
   const value = await setup(context, { settings: withCritic });
   inferMoviePeriod(value);
   value.fixture.advance(45001);

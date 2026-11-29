@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const observations = require('./fixtures/movie-session-observations.json');
-const { defaults, parseUsers, validateSettings, parseEmbeds, parseStreamInfo, MovieDetector, LiveMonitor, markMessages, SINGLE_EMBED_GRACE_MS, SUSPEND_AFTER_MS, CONNECT_TIMEOUT_MS } = require('../no-critics.user.js');
+const { defaults, parseUsers, validateSettings, parsePrimeTimeBans, MovieDetector, LiveMonitor, markMessages, SUSPEND_AFTER_MS, CONNECT_TIMEOUT_MS } = require('../no-critics.user.js');
 
 const single = observations.afterCollapse.events[1].data;
 const multiple = observations.beforeCollapse.events[1].data;
@@ -65,7 +65,7 @@ function readySocket(value, embeds = single) {
   const socket = value.sockets.at(-1);
   socket.emit('open');
   socket.message('streamInfo', offline);
-  socket.message('embeds', embeds);
+  socket.message('bannedEmbeds', embeds === multiple ? [] : primeBans);
   return socket;
 }
 
@@ -82,213 +82,60 @@ test('preferences cannot persist movie activation or durations', () => {
   for (const value of [null, {}, { ...defaults(), version: 3 }, { ...defaults(), enabled: 'true' }, { ...defaults(), users: [null] }]) assert.throws(() => validateSettings(value));
 });
 
-test('validates the observed embed envelope, not hypothetical override shapes', () => {
-  assert.deepEqual(parseEmbeds(single), ['angelthump/ozma_chan']);
-  assert.deepEqual(parseEmbeds([{ platform: 'Kick', id: 'Room' }, { platform: 'kick', id: 'room' }]), ['kick/room']);
-  assert.deepEqual(parseEmbeds([{ platform: 'youtube', id: 'ABC' }, { platform: 'youtube', id: 'abc' }]), ['youtube/ABC', 'youtube/abc']);
-  assert.deepEqual(parseEmbeds([{ platform: 'kick', id: 'room', mediaItem: { identifier: { platform: 'kick', mediaId: 'room' } } }]), ['kick/room']);
-  for (const value of [null, {}, [null], ['movie'], [{ platform: 'kick' }], [{ platform: 'kick', name: 'room' }], [{ mediaItem: { identifier: { platform: 'kick', mediaId: 'room' } } }], [{ platform: '<script>', id: 'room' }], [{ platform: 'kick', id: 'a\nb' }], [{ platform: 'kick', id: 'room', mediaItem: { identifier: { platform: 'kick', mediaId: 'different' } } }]]) assert.throws(() => parseEmbeds(value));
-});
+const primeBans = [{ platform: 'kick', name: 'gemzar', reason: 'primetime' }];
 
-test('stream status requires valid boolean live fields', () => {
-  assert.equal(parseStreamInfo(offline), false);
-  assert.equal(parseStreamInfo(live), true);
-  assert.equal(parseStreamInfo({ streams: { twitch: null } }), false);
-  for (const value of [null, {}, { streams: {} }, { streams: [] }, { streams: { youtube: { live: 'false' } } }]) assert.throws(() => parseStreamInfo(value));
-});
-
-test('the recorded collapse activates immediately on the surviving embed event', () => {
+test('prime-time bans activate immediately and removal or replacement restores', () => {
   const value = detector();
-  for (const event of observations.beforeCollapse.events) value.receive(event, 0);
-  assert.equal(value.state(10000).active, false);
-  for (const event of observations.afterCollapse.events) value.receive(event, 10000);
-  assert.deepEqual(value.state(10000), { active: true, source: 'inferred', reason: 'single-embed' });
+  assert.equal(value.state().active, false);
+  assert.equal(feed(value, 'bannedEmbeds', primeBans).active, true);
+  for (const bans of [[], [{ ...primeBans[0], reason: 'other' }]]) {
+    assert.equal(feed(value, 'bannedEmbeds', bans).active, false);
+    assert.equal(feed(value, 'bannedEmbeds', primeBans).active, true);
+  }
+  value.disconnect(); value.connect();
+  assert.equal(value.state().active, false);
 });
 
-test('cold starts keep a two-second confirmation rather than the old twenty-second delay', () => {
+test('ban validation matches the exact reason and rejects malformed snapshots', () => {
+  assert.equal(parsePrimeTimeBans([{ ...primeBans[0], reason: ' PrimeTime ' }]), true);
+  for (const reason of ['not primetime', 'primetime ended', 'movie', '']) {
+    assert.equal(parsePrimeTimeBans([{ ...primeBans[0], reason }]), false);
+  }
   const value = detector();
-  feed(value, 'streamInfo', offline);
-  assert.equal(feed(value, 'embeds', single).reason, 'checking');
-  assert.equal(SINGLE_EMBED_GRACE_MS, 2000);
-  assert.equal(value.state(1999).active, false);
-  assert.equal(value.state(2000).active, true);
-});
-
-test('a replacement singleton must settle if it did not survive the previous list', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', multiple);
-  const replacement = [{ platform: 'kick', id: 'new-channel' }];
-  assert.equal(feed(value, 'embeds', replacement, 1000).reason, 'checking');
-  assert.equal(value.state(2999).active, false);
-  assert.equal(value.state(3000).active, true);
-});
-
-test('missing, live, or invalid baseline data cannot take the instant path', () => {
-  for (const baseline of ['missing', 'live', 'invalid']) {
-    const value = detector();
-    if (baseline !== 'missing') feed(value, 'streamInfo', baseline === 'live' ? live : offline);
-    feed(value, 'embeds', multiple);
-    if (baseline === 'invalid') feed(value, 'embeds', {});
-    const state = feed(value, 'embeds', single, 1000);
-    assert.equal(state.active, false);
-    if (baseline !== 'invalid') feed(value, 'streamInfo', offline, 1000);
-    assert.equal(value.state(1000).reason, 'checking');
-    assert.equal(value.state(2999).active, false);
-    assert.equal(value.state(3000).active, true);
+  for (const invalid of [null, {}, [null], [{ reason: 'primetime' }], [...primeBans, {}]]) {
+    feed(value, 'bannedEmbeds', primeBans);
+    assert.equal(feed(value, 'bannedEmbeds', invalid).reason, 'invalid');
+    assert.equal(feed(value, 'bannedEmbeds', []).reason, 'chat');
   }
 });
 
-test('opening partway through the recorded movie period needs no local history', () => {
-  for (const reversed of [false, true]) {
-    const value = detector();
-    const events = [...observations.afterCollapse.events];
-    if (reversed) events.reverse();
-    for (const event of events) value.receive(event, 50000);
-    assert.equal(value.state(50000).reason, 'checking');
-    assert.equal(value.state(50000 + SINGLE_EMBED_GRACE_MS).active, true);
+test('embed counts, stream state and override events do not control prime time', () => {
+  const value = detector();
+  for (const event of observations.afterCollapse.events) value.receive(event);
+  assert.equal(value.state().active, false);
+  feed(value, 'bannedEmbeds', primeBans);
+  for (const [type, data] of [['streamInfo', live], ['embeds', multiple], ['embeds', []], ['overrideEmbeds', null]]) {
+    assert.equal(feed(value, type, data).active, true);
   }
-});
-
-test('a bare connection, offline state alone, and missing snapshots cannot activate filtering', () => {
-  const value = new MovieDetector();
-  assert.equal(value.state(100000).active, false);
-  value.connect();
-  assert.equal(value.state(100000).active, false);
-  feed(value, 'embeds', single);
-  assert.equal(value.state(100000).active, false);
-  const other = detector();
-  feed(other, 'streamInfo', offline);
-  assert.equal(other.state(100000).active, false);
-});
-
-test('zero and multiple embeds do not qualify, even with a dominant movie channel', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  for (const entries of [[], multiple]) {
-    feed(value, 'embeds', entries);
-    assert.equal(value.state(100000).active, false);
-  }
-});
-
-test('restoration is immediate, with instant subsequent collapses but a short check after empty lists', () => {
-  for (const ending of [multiple, []]) {
-    const value = detector();
-    feed(value, 'streamInfo', offline);
-    feed(value, 'embeds', single);
-    assert.equal(value.state(20000).active, true);
-    assert.equal(feed(value, 'embeds', ending, 21000).active, false);
-    feed(value, 'embeds', single, 22000);
-    if (ending.length > 1) assert.equal(value.state(22000).active, true);
-    else {
-      assert.equal(value.state(23999).active, false);
-      assert.equal(value.state(24000).active, true);
-    }
-  }
-});
-
-test('changing embed identity restarts the delay; metadata and watcher counts do not', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', single);
-  feed(value, 'embeds', [{ ...single[0], count: 999, metadata: { title: 'Anything' } }], 10000);
-  assert.equal(value.state(20000).active, true);
-  assert.equal(feed(value, 'embeds', [{ platform: 'kick', id: 'different' }], 21000).active, false);
-  assert.equal(value.state(22999).active, false);
-  assert.equal(value.state(23000).active, true);
-});
-
-test('instant qualification cannot survive a reconnect or backward clock change', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline, 10000);
-  feed(value, 'embeds', multiple, 10000);
-  assert.equal(feed(value, 'embeds', single, 11000).active, true);
-  assert.equal(value.state(10999).active, false);
-  assert.equal(value.state(12998).active, false);
-  assert.equal(value.state(12999).active, true);
-  value.disconnect();
-  value.connect();
-  feed(value, 'streamInfo', offline, 20000);
-  assert.equal(feed(value, 'embeds', single, 20000).reason, 'checking');
-  assert.equal(value.state(21999).active, false);
-  assert.equal(value.state(22000).active, true);
-});
-
-test('a live main stream prevents and immediately stops filtering', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', single);
-  assert.equal(value.state(20000).active, true);
-  assert.equal(feed(value, 'streamInfo', live, 21000).active, false);
-  assert.equal(value.state(86400000).active, false);
-  feed(value, 'streamInfo', offline, 86400000);
-  assert.equal(value.state(86400000).active, false);
-});
-
-test('a quiet ordinary singleton remains an explicitly acknowledged false-positive case', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', [{ platform: 'kick', id: 'not-a-movie' }]);
-  assert.equal(value.state(20000).source, 'inferred');
-});
-
-test('speculative override messages and unrelated website events neither activate nor latch the detector off', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', multiple);
-  for (const type of ['overrideEmbeds', 'hosting', 'bannedEmbeds', 'PIN', 'movieMode', 'settings']) {
-    for (const data of [single, null, true, { active: true }]) {
-      feed(value, type, data);
-      assert.equal(value.state(1000).active, false);
-    }
-  }
-  feed(value, 'embeds', single, 2000);
-  assert.equal(value.state(22000).active, true);
-  feed(value, 'overrideEmbeds', [], 23000);
-  assert.equal(value.state(23000).active, true);
-});
-
-test('malformed watched data restores visibility until that event type is corrected', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline);
-  feed(value, 'embeds', single);
-  assert.equal(value.state(20000).active, true);
-  assert.equal(feed(value, 'embeds', {}, 21000).reason, 'invalid');
-  feed(value, 'streamInfo', offline, 22000);
-  assert.equal(value.state(100000).active, false);
-  feed(value, 'embeds', single, 100000);
-  assert.equal(value.state(100000).reason, 'checking');
-});
-
-test('disconnect, reconnect, and clock reversal erase old movie qualification', () => {
-  const value = detector();
-  feed(value, 'streamInfo', offline, 100000);
-  feed(value, 'embeds', single, 100000);
-  assert.equal(value.state(120000).active, true);
-  assert.equal(value.state(90000).active, false);
-  value.disconnect();
-  assert.equal(value.state(1000000).active, false);
-  value.connect();
-  assert.equal(value.state(1000000).active, false);
 });
 
 test('the monitor uses no outbound application messages and activates automatically', () => {
   const value = harness();
   const socket = readySocket(value);
   value.advance(20000);
-  assert.equal(value.latest().source, 'inferred');
-  socket.message('embeds', multiple);
+  assert.equal(value.latest().source, 'banned-embeds');
+  socket.message('bannedEmbeds', []);
   assert.equal(value.latest().active, false);
   assert.deepEqual(socket.sent, []);
 });
 
-test('a live collapse is published on receipt, without waiting for the polling timer', () => {
+test('a prime-time ban update is published on receipt, without waiting for the polling timer', () => {
   const value = harness();
   const socket = readySocket(value, multiple);
   assert.equal(value.latest().active, false);
-  socket.message('embeds', single);
+  socket.message('bannedEmbeds', primeBans);
   assert.equal(value.latest().active, true);
-  socket.message('embeds', multiple);
+  socket.message('bannedEmbeds', []);
   assert.equal(value.latest().active, false);
   assert.deepEqual(socket.sent, []);
 });
@@ -320,7 +167,7 @@ test('browser timers retain their required global receiver', () => {
   }
 });
 
-test('close and error restore immediately; reconnects require both fresh snapshots', () => {
+test('close and error restore immediately; reconnects require a fresh ban snapshot', () => {
   for (const event of ['close', 'error']) {
     const value = harness();
     const socket = readySocket(value);
@@ -330,12 +177,12 @@ test('close and error restore immediately; reconnects require both fresh snapsho
     value.advance(1000);
     assert.equal(value.sockets.length, 2);
     value.sockets[1].emit('open');
-    socket.message('embeds', single);
+    socket.message('bannedEmbeds', primeBans);
     assert.equal(value.latest().active, false);
     value.sockets[1].message('streamInfo', offline);
     assert.equal(value.latest().active, false);
-    value.sockets[1].message('embeds', single);
-    assert.equal(value.latest().reason, 'checking');
+    value.sockets[1].message('bannedEmbeds', primeBans);
+    assert.equal(value.latest().reason, 'primetime');
   }
 });
 

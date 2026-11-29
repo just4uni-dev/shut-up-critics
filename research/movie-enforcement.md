@@ -1,3 +1,5 @@
+> **Current detection (1.2.0):** The user authorized using embed bans marked `primetime` as the signal. Only fresh `dggApi:bannedEmbeds` snapshots control filtering; the older embed-count heuristic described below has been removed.
+
 # DGG admin-enforced movie time: investigation
 
 > **Latency update in 3.1.0:** A validated offline multi-embed list collapsing to one surviving embed activates filtering immediately. Initial single-embed snapshots and singleton replacements use a two-second confirmation instead of twenty seconds. The historical timing records below describe older versions; this change does not establish an admin-only signal.
@@ -197,3 +199,8 @@ Sanitized observations before and after the sidebar collapse are retained in `te
 The previous 90-second message-silence timeout could repeatedly expose filtered chatters during an unchanged movie session. Version 3 keeps a qualified session while its socket remains healthy and the scheduler continues running. It resets after a significant scheduler pause, clock reversal, browser offline event, socket failure, or missing initial snapshots. Tests simulate a two-hour quiet session and race a post-sleep incoming event against the delayed interval callback. A review also found and corrected a reconnect deadline that could be stranded by a backward clock change during backoff.
 
 The minimal panel, local-only filtering, existing saved lists, and native ignores are preserved. These changes improve consistency with the observed workflow; they do not convert the inferred pattern into a verified admin-only protocol.
+
+
+## Prime-time ban signal: November 29, 2026 UTC
+
+During user-confirmed enforced prime time, the live public ban snapshot contained `kick/drt0`, `kick/xqc`, `kick/gemzar`, and `youtube/xOqmoVEzocA`, each with reason `primetime`. The user authorized using this signal directly. The detector matches the reason, not specific channels or embed counts. Each snapshot replaces the prior state; removal of all matching bans ends filtering immediately. Startup, reconnect, invalid data, and offline recovery require fresh valid ban data. An actual server-side end transition has not yet been observed; tests replay removal explicitly.

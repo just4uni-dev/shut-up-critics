@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         No Critics
 // @namespace    no-movie-critics
-// @version      1.1.0
+// @version      1.2.0
 // @description  Ignore your least favorite chatters during dedicated movie time.
 // @author       just4uni-dev
 // @license      MIT
@@ -25,10 +25,9 @@
   const LEGACY_KEY = 'no-movie-critics.settings.v1';
   const LIVE_URL = 'wss://live.destiny.gg';
   const MESSAGE_SELECTOR = '.msg-chat[data-username]';
-  const SINGLE_EMBED_GRACE_MS = 2000;
   const SUSPEND_AFTER_MS = 45000;
   const CONNECT_TIMEOUT_MS = 15000;
-  const WATCHED_EVENTS = new Set(['dggApi:embeds', 'dggApi:streamInfo']);
+  const WATCHED_EVENTS = new Set(['dggApi:bannedEmbeds']);
 
   function defaults() {
     return { version: 2, enabled: true, users: [] };
@@ -49,50 +48,23 @@
     return { version: 2, enabled: value.enabled, users: parseUsers(value.users.join('\n')) };
   }
 
-  function parseEmbeds(value) {
-    if (!Array.isArray(value) || value.length > 100) throw new Error('Invalid embed list');
-    const identities = value.map((entry) => {
-      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Invalid embed');
-      const platform = entry.platform;
-      const mediaId = entry.id;
-      if (typeof platform !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(platform) ||
-          typeof mediaId !== 'string' || !mediaId.trim() || mediaId.length > 256 || /[\x00-\x1f\x7f]/.test(mediaId)) {
-        throw new Error('Invalid embed identity');
-      }
-      const normalized = platform.toLowerCase();
-      const identifier = entry.mediaItem?.identifier;
-      if (identifier && (identifier.platform !== platform || identifier.mediaId !== mediaId)) throw new Error('Conflicting embed identity');
-      return `${normalized}/${normalized === 'youtube' ? mediaId : mediaId.toLowerCase()}`;
-    });
-    return [...new Set(identities)];
-  }
-
-  function parseStreamInfo(value) {
-    const streams = value?.streams;
-    if (!streams || typeof streams !== 'object' || Array.isArray(streams) || !Object.keys(streams).length) {
-      throw new Error('Invalid stream state');
+  function parsePrimeTimeBans(value) {
+    if (!Array.isArray(value) || !value.every((entry) => entry &&
+        typeof entry === 'object' && !Array.isArray(entry) &&
+        typeof entry.platform === 'string' && entry.platform.trim() &&
+        typeof entry.name === 'string' && entry.name.trim() && typeof entry.reason === 'string')) {
+      throw new Error('Invalid banned embed list');
     }
-    const entries = Object.values(streams);
-    if (!entries.every((entry) => entry === null ||
-        (typeof entry === 'object' && !Array.isArray(entry) && typeof entry.live === 'boolean'))) {
-      throw new Error('Invalid stream status');
-    }
-    return entries.some((entry) => entry?.live === true);
+    return value.some((entry) => entry.reason.trim().toLowerCase() === 'primetime');
   }
 
   class MovieDetector {
-    constructor() {
-      this.disconnect();
-    }
+    constructor() { this.disconnect(); }
 
     disconnect() {
       this.connected = false;
-      this.live = null;
-      this.embeds = null;
-      this.errors = new Set();
-      this.candidate = null;
-      this.candidateSince = null;
-      this.candidateDelayMs = SINGLE_EMBED_GRACE_MS;
+      this.primeTime = null;
+      this.invalid = false;
     }
 
     connect() {
@@ -100,53 +72,29 @@
       this.connected = true;
     }
 
-    get ready() {
-      return this.live !== null && this.embeds !== null && this.errors.size === 0;
-    }
+    get ready() { return this.primeTime !== null && !this.invalid; }
 
-    receive(message, now = Date.now()) {
-      if (!this.connected || !message || !WATCHED_EVENTS.has(message.type)) return this.state(now);
-      let collapsed = false;
-      try {
-        if (message.type === 'dggApi:streamInfo') this.live = parseStreamInfo(message.data);
-        else {
-          const nextEmbeds = parseEmbeds(message.data);
-          collapsed = this.ready && this.live === false && this.embeds.length > 1 &&
-            nextEmbeds.length === 1 && this.embeds.includes(nextEmbeds[0]);
-          this.embeds = nextEmbeds;
+    receive(message) {
+      if (this.connected && message && WATCHED_EVENTS.has(message.type)) {
+        try {
+          this.primeTime = parsePrimeTimeBans(message.data);
+          this.invalid = false;
+        } catch {
+          this.primeTime = null;
+          this.invalid = true;
         }
-        this.errors.delete(message.type);
-      } catch {
-        this.errors.add(message.type);
       }
-      const current = this.state(now);
-      if (collapsed && current.reason === 'checking') {
-        this.candidateDelayMs = 0;
-        return this.state(now);
-      }
-      return current;
+      return this.state();
     }
 
-    state(now) {
-      const inactive = (reason) => {
-        this.candidate = null;
-        this.candidateSince = null;
-        this.candidateDelayMs = SINGLE_EMBED_GRACE_MS;
-        return { active: false, source: 'none', reason };
-      };
+    state() {
+      const inactive = (reason) => ({ active: false, source: 'none', reason });
       if (!this.connected) return inactive('disconnected');
-      if (this.errors.size) return inactive('invalid');
-      if (this.live === null) return inactive('waiting');
-      if (this.live) return inactive('stream-live');
-      if (this.embeds === null) return inactive('waiting');
-      if (this.embeds.length !== 1) return inactive('chat');
-      if (this.candidate !== this.embeds[0] || now < this.candidateSince) {
-        this.candidate = this.embeds[0];
-        this.candidateSince = now;
-        this.candidateDelayMs = SINGLE_EMBED_GRACE_MS;
-      }
-      if (now - this.candidateSince < this.candidateDelayMs) return { active: false, source: 'none', reason: 'checking' };
-      return { active: true, source: 'inferred', reason: 'single-embed' };
+      if (this.invalid) return inactive('invalid');
+      if (this.primeTime === null) return inactive('waiting');
+      return this.primeTime
+        ? { active: true, source: 'banned-embeds', reason: 'primetime' }
+        : inactive('chat');
     }
   }
 
@@ -280,7 +228,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { defaults, parseUsers, validateSettings, parseEmbeds, parseStreamInfo, MovieDetector, LiveMonitor, markMessages, SINGLE_EMBED_GRACE_MS, SUSPEND_AFTER_MS, CONNECT_TIMEOUT_MS };
+    module.exports = { defaults, parseUsers, validateSettings, parsePrimeTimeBans, MovieDetector, LiveMonitor, markMessages, SUSPEND_AFTER_MS, CONNECT_TIMEOUT_MS };
     return;
   }
 
@@ -322,7 +270,7 @@
     document.documentElement.append(style);
 
     function statusText() {
-      if (mode.active) return 'Filtering · inferred';
+      if (mode.active) return 'Filtering · primetime';
       const reasons = {
         disconnected: 'Reconnecting',
         invalid: 'Unavailable',
@@ -358,7 +306,7 @@
         ui.status.textContent = description;
         ui.status.dataset.active = String(active);
         ui.status.title = mode.active && settings.enabled
-          ? 'Movie time is estimated from embed activity.'
+          ? 'DGG has an active embed ban marked primetime.'
           : 'Messages are not movie-filtered.';
         ui.enabled.checked = settings.enabled;
       }

@@ -1,6 +1,6 @@
 # No Critics
 
-Ignore your least favorite chatters during dedicated movie time. Add people to your movie-only list once; filtering turns on and off automatically from DGG's embed state without touching your permanent `/ignore` list.
+Ignore your least favorite chatters during dedicated movie time. Add people to your movie-only list once; filtering turns on and off automatically from DGG's prime-time bans without touching your permanent `/ignore` list.
 
 ## Install
 
@@ -29,7 +29,7 @@ Once installed via the link above, Tampermonkey automatically checks for updates
 
 ## How Detection Works
 
-No Critics watches DGG's public embed state and turns filtering on automatically when Destiny is offline and chat narrows to a single embed—activating immediately on a collapse (or after ~2 seconds on a fresh load) and restoring messages as soon as other embeds return or the stream goes live. Because this is inferred from embed activity rather than an official movie flag, occasional false positives during single-embed viewing are possible.
+No Critics watches DGG's public `dggApi:bannedEmbeds` feed. Filtering starts immediately when the current list contains a ban whose reason is `primetime` (ignoring capitalization and surrounding whitespace), and stops when no such ban remains. Embed counts, radio streams, and Destiny's live status do not control filtering. Disconnects or invalid snapshots restore messages until fresh valid ban data arrives.
 
 ## Reliability & Privacy
 
@@ -56,7 +56,7 @@ npm run check
 npm test
 ```
 
-Tests replay the sanitized [live observations](test/fixtures/movie-session-observations.json) and cover cold starts, normal-list restoration, simulated two-hour quiet sessions, offline/reconnect events, sleep races, timer receivers, clock changes, saved-list migration, native ignores, and the compact UI. They also preserve an explicit ordinary-singleton false-positive test rather than claiming admin-only detection is proven.
+Tests cover prime-time ban activation and removal, malformed snapshots, startup and reconnects, quiet sessions, offline and sleep recovery, saved-list migration, native ignores, and the compact UI.
 
 [`test/fixture.html`](test/fixture.html) provides fake chat/storage/socket state for local development without connecting to DGG. [`research/movie-enforcement.md`](research/movie-enforcement.md) preserves the source investigation, live browser check, and remaining uncertainty.
 
